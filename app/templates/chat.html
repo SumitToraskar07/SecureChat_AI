@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SecureChat Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body { overflow: hidden; height: 100vh; transition: background 0.3s, color 0.3s; }
+        .sidebar { height: 100vh; background: #2c3e50; color: white; display: flex; flex-direction: column; }
+        .chat-area { height: 100vh; display: flex; flex-direction: column; background: #f8f9fa; }
+        
+        .list-container { overflow-y: auto; flex: 1; }
+        .user-item { cursor: pointer; padding: 12px; border-bottom: 1px solid #34495e; transition: 0.2s; }
+        .user-item:hover { background: #34495e; }
+        .active-user { background: #3498db; color: white; font-weight: bold; }
+        
+        .chat-box { flex: 1; overflow-y: scroll; padding: 20px; background: white; transition: background 0.3s; }
+        .message-box { max-width: 70%; margin-bottom: 10px; padding: 10px; border-radius: 12px; word-wrap: break-word; }
+        .my-message { background: #007bff; color: white; float: right; clear: both; }
+        .other-message { background: #e9ecef; color: black; float: left; clear: both; }
+        .threat-warning { border: 2px solid red; background: #fff3cd; color: #856404; }
+        
+        /* DARK MODE STYLES */
+        body.dark-mode .chat-area { background-color: #1e1e1e; }
+        body.dark-mode .chat-box { background-color: #2d2d2d; color: #e0e0e0; }
+        body.dark-mode .chat-header, body.dark-mode .border-top { background-color: #1e1e1e !important; border-color: #444 !important; color: white; }
+        body.dark-mode .other-message { background-color: #444; color: white; }
+        body.dark-mode .threat-warning { background-color: #4a1c1c; color: #ffcccc; border-color: #ff4444; }
+
+        /* Connection Status Light */
+        #status-light { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: red; margin-right: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-3 sidebar p-0">
+            <div class="p-3 bg-dark">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">SecureChat AI</h5>
+                    <button class="btn btn-sm btn-outline-light" onclick="toggleDarkMode()">🌙</button>
+                </div>
+                <div class="mt-2 text-white-50 small">
+                    <span id="status-light"></span> <span id="status-text">Disconnected</span>
+                    <br>User: {{ username }}
+                </div>
+            </div>
+
+            <ul class="nav nav-tabs nav-justified bg-dark">
+                <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#personal-tab">Personal</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#groups-tab">Groups</a></li>
+            </ul>
+
+            <div class="tab-content list-container">
+                <div class="tab-pane fade show active" id="personal-tab">
+                    {% for user in users %}
+                    <div class="user-item" onclick="startPrivateChat('{{ user.username }}', this)">
+                        👤 {{ user.username }}
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="tab-pane fade" id="groups-tab">
+                    <div class="p-2">
+                        <button class="btn btn-success btn-sm w-100" data-bs-toggle="modal" data-bs-target="#createGroupModal">+ New Group</button>
+                    </div>
+                    <div class="user-item" onclick="switchRoom('global', this, 'Global Chat')">🌍 Global Chat</div>
+                    
+                    {% for group in groups %}
+                    <div class="user-item" onclick="switchRoom('group_{{ group._id|string }}', this, '👥 {{ group.name }}')">
+                        👥 {{ group.name }}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="p-2 bg-dark">
+                 <a href="{{ url_for('main.logout') }}" class="btn btn-danger btn-sm w-100">Logout</a>
+            </div>
+        </div>
+
+        <div class="col-md-9 chat-area p-0">
+            <div class="chat-header p-3 bg-light border-bottom">
+                <h5 id="current-room-name" class="m-0">Select a chat...</h5>
+            </div>
+
+            <div id="chat-box" class="chat-box"></div>
+
+            <div class="p-3 bg-light border-top">
+                <div class="input-group">
+                    <label class="btn btn-secondary" for="file-upload">📎</label>
+                    <input type="file" id="file-upload" style="display: none;" onchange="uploadFile()">
+                    <input type="text" id="message-input" class="form-control" placeholder="Type message...">
+                    <button class="btn btn-primary" onclick="sendMessage()">Send</button>
+                </div>
+                <small id="upload-status" class="text-muted ms-2" style="display:none;"></small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="createGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{{ url_for('main.create_group') }}">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">New Group</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <input type="text" name="group_name" class="form-control mb-3" placeholder="Group Name" required>
+                    <select name="members" class="form-select" multiple style="height: 150px;">
+                        {% for user in users %}<option value="{{ user.username }}">{{ user.username }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-primary">Create</button></div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // 1. SAFE VARIABLE LOADING
+    const myUsername = JSON.parse('{{ username|tojson }}');
+    let currentRoom = ""; 
+    const chatBox = document.getElementById('chat-box');
+
+    // 2. UPDATED CONNECTION LOGIC (AUTO-RECONNECT)
+    const socket = io({
+        reconnection: true,             
+        reconnectionAttempts: Infinity, 
+        reconnectionDelay: 1000,        
+        timeout: 20000,                 
+        autoConnect: true               
+    });
+
+    // Connection Listeners
+    socket.on('connect', () => {
+        document.getElementById('status-light').style.background = '#28a745'; 
+        document.getElementById('status-text').innerText = 'Connected';
+    });
+
+    socket.on('disconnect', () => {
+        document.getElementById('status-light').style.background = 'red';
+        document.getElementById('status-text').innerText = 'Disconnected';
+    });
+
+    socket.io.on("reconnect_attempt", () => {
+        document.getElementById('status-light').style.background = 'orange'; 
+        document.getElementById('status-text').innerText = 'Reconnecting...';
+    });
+
+    socket.io.on("reconnect", () => {
+        document.getElementById('status-light').style.background = '#28a745'; 
+        document.getElementById('status-text').innerText = 'Connected';
+        // Auto re-join last room
+        if (currentRoom) {
+            socket.emit('join', { username: myUsername, room: currentRoom });
+        }
+    });
+
+    // 3. DARK MODE LOGIC
+    function toggleDarkMode() {
+        document.body.classList.toggle('dark-mode');
+    }
+
+    // 4. ROOM SWITCHING
+    function startPrivateChat(targetUser, element) {
+        let users = [myUsername, targetUser].sort(); 
+        let roomName = users.join('_');
+        switchRoom(roomName, element, `🔒 ${targetUser}`);
+    }
+
+    function switchRoom(roomName, element, displayName) {
+        if (currentRoom) socket.emit('leave', { username: myUsername, room: currentRoom });
+        
+        chatBox.innerHTML = '';
+        currentRoom = roomName;
+        document.getElementById('current-room-name').innerText = displayName;
+
+        document.querySelectorAll('.user-item').forEach(el => el.classList.remove('active-user'));
+        element.classList.add('active-user');
+
+        socket.emit('join', { username: myUsername, room: currentRoom });
+    }
+
+    // 5. UPLOAD FILE
+    function uploadFile() {
+        if (!currentRoom) return alert("Select a chat first!");
+        const file = document.getElementById('file-upload').files[0];
+        if (!file) return;
+
+        document.getElementById('upload-status').style.display = 'inline';
+        document.getElementById('upload-status').innerText = "Uploading...";
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('room', currentRoom);
+
+        fetch('/upload', { method: 'POST', body: formData })
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('upload-status').style.display = 'none';
+            if(data.error) alert(data.error);
+        });
+        document.getElementById('file-upload').value = "";
+    }
+
+    // 6. SEND MESSAGE
+    function sendMessage() {
+        if (!currentRoom) return alert("Select a chat first!");
+        const input = document.getElementById('message-input');
+        if (input.value.trim()) {
+            socket.emit('send_message', { username: myUsername, message: input.value, room: currentRoom });
+            input.value = "";
+        }
+    }
+
+    /// HELPER: CREATE MESSAGE HTML
+    function createMessageHTML(data) {
+        const msgDiv = document.createElement('div');
+        
+        // 1. FIX TIMESTAMP (If undefined, use current time)
+        let timeDisplay = data.timestamp;
+        if (!timeDisplay || timeDisplay === "undefined") {
+            const now = new Date();
+            timeDisplay = now.getHours() + ":" + String(now.getMinutes()).padStart(2, '0');
+        }
+
+        // 2. DETERMINE STYLE
+        if (data.username === myUsername) {
+            msgDiv.className = "message-box my-message";
+        } else if (data.username === "Security Bot 🤖") {
+            msgDiv.className = "message-box system-message border border-info bg-light";
+        } else {
+            msgDiv.className = "message-box other-message";
+        }
+
+        // 3. THREAT HANDLING
+        if (['hate', 'spam', 'phishing'].includes(data.threat_label)) {
+            let badgeClass = "bg-warning text-dark"; 
+            if (data.severity === "High" || data.severity === "Critical") {
+                badgeClass = "bg-danger"; 
+            }
+
+            msgDiv.innerHTML = `
+                <div class="d-flex justify-content-between">
+                    <strong>${data.username}</strong>
+                    <span class="badge ${badgeClass}" style="font-size:0.7em;">${data.severity} Risk</span>
+                </div>
+                <em>[Content Hidden - ${data.threat_label}]</em> ⚠️
+                <br>
+                <button class="btn btn-sm btn-link p-0 text-decoration-none" 
+                    style="font-size:0.8em;" 
+                    onclick="this.parentElement.innerHTML='<strong>${data.username}</strong> <small class=text-muted>${timeDisplay}</small><br>${data.message}'">
+                    👁️ Reveal Message
+                </button>
+            `;
+            msgDiv.classList.add("threat-warning"); 
+        } 
+        else {
+            // 4. NORMAL MESSAGE (Now with Time!)
+            msgDiv.innerHTML = `
+                <div class="d-flex justify-content-between">
+                    <strong>${data.username}</strong> 
+                    <small class="text-muted" style="font-size:0.7em; margin-left:10px;">${timeDisplay}</small>
+                </div>
+                ${data.message}
+            `;
+        } 
+        return msgDiv;
+    }
+
+    // 7. RECEIVE LIVE MESSAGE
+    socket.on('receive_message', function(data) {
+        const msgDiv = createMessageHTML(data);
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    });
+
+    // 8. LOAD HISTORY
+    socket.on('load_history', function(history) {
+        chatBox.innerHTML = ''; // Clear box first
+        history.forEach(function(data) {
+            const msgDiv = createMessageHTML(data);
+            chatBox.appendChild(msgDiv);
+        });
+        chatBox.scrollTop = chatBox.scrollHeight;
+    });
+
+    // 9. ALLOW ENTER KEY
+    document.getElementById("message-input").addEventListener("keypress", function(event) {
+        if (event.key === "Enter") sendMessage();
+    });
+
+</script>
+</body>
+</html>

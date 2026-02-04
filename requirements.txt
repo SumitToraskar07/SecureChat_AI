@@ -1,0 +1,14 @@
+flask
+flask-login
+flask-socketio
+flask-pymongo
+pymongo
+cryptography
+scikit-learn
+pandas
+numpy
+joblib
+nltk
+requests
+python-dotenv
+eventlet
