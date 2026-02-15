@@ -1,16 +1,9 @@
-# Environment variables
-.env
-
-# Python cache
+data/
 __pycache__/
-*.pyc
-
-# Virtual environment
 venv/
-
-# Uploaded user files
-app/static/uploads/
-
-# ML models & vectorizers
-ml_engine/*.pkl
-ml_engine/*.joblib
+.env
+.DS_Store
+*.pyc
+instance/
+.vs/
+.vscode/

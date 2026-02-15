@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>My Dashboard - SecureChat</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            color: white;
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .stat-icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            opacity: 0.8;
+        }
+
+        /* Dark mode compatibility provided by style.css but specific overrides here */
+        body {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            color: white;
+            overflow-y: auto;
+            /* Enable scrolling for dashboard */
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="navbar navbar-dark bg-transparent px-4">
+        <span class="navbar-brand mb-0 h1"><i class="fas fa-shield-alt"></i> SecureChat Dashboard</span>
+        <a href="{{ url_for('main.chat') }}" class="btn btn-outline-light"><i class="fas fa-arrow-left"></i> Back to
+            Chat</a>
+    </nav>
+
+    <div class="container dashboard-container">
+
+        <!-- Welcome Section -->
+        <div class="text-center mb-5">
+            <h1 class="fw-bold">Welcome back, {{ user.username }}! 👋</h1>
+            {% if user.created_at %}
+            <p class="lead opacity-75">Member since {{ user.created_at.strftime('%B %Y') }}</p>
+            {% else %}
+            <p class="lead opacity-75">Member since: Unknown</p>
+            {% endif %}
+        </div>
+
+        <!-- Stats Row -->
+        <div class="row g-4 mb-5">
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-paper-plane text-info"></i></div>
+                    <h3>{{ msg_count }}</h3>
+                    <p class="mb-0">Messages Sent</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-users text-warning"></i></div>
+                    <h3>{{ group_count }}</h3>
+                    <p class="mb-0">Groups Joined</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-user-shield text-success"></i></div>
+                    <h3>{{ role|title }}</h3>
+                    <p class="mb-0">Account Status</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="card bg-dark text-white border-secondary shadow-lg">
+            <div class="card-header border-secondary bg-transparent fw-bold">
+                <i class="fas fa-history me-2"></i> Recent Activity
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for msg in recent_msgs %}
+                <li
+                    class="list-group-item bg-transparent text-white border-secondary d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge bg-secondary me-2">{{ msg.timestamp.strftime('%H:%M') }}</span>
+                        In <strong>{{ msg.room }}</strong>
+                    </div>
+
+                    {% if msg.threat_label == 'normal' %}
+                    <span class="badge bg-success rounded-pill">Safe</span>
+                    {% else %}
+                    <span class="badge bg-danger rounded-pill">{{ msg.threat_label|title }}</span>
+                    {% endif %}
+                </li>
+                {% else %}
+                <li class="list-group-item bg-transparent text-white border-secondary text-center py-4">
+                    No recent activity found. Start chatting!
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+    </div>
+
+</body>
+
+</html>

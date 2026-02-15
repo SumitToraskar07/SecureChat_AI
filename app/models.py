@@ -10,6 +10,13 @@ class User(UserMixin):
             self.username = user_data["username"]
             self.email = user_data.get("email", "")
             self.role = user_data.get("role", "user")
+            self.created_at = user_data.get("created_at")
+            self.avatar = user_data.get("avatar", "default_avatar.png") # Default avatar
+            self.bio = user_data.get("bio", "")
+            self.status_message = user_data.get("status_message", "Available")
+            self.blocked_users = user_data.get("blocked_users", []) # List of usernames
+            self.language = user_data.get("language", "en") # en, hi, es
+            self.is_visible = user_data.get("is_visible", True) # Online status visibility
 
     @staticmethod
     def get_by_username(username):

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - SecureChat AI</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            overflow-y: auto;
+        }
+
+        body.dark-mode {
+            background: linear-gradient(135deg, #1f1c2c 0%, #928dab 100%);
+            color: #e0e0e0;
+        }
+
+        .settings-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        body.dark-mode .settings-card {
+            background: rgba(30, 30, 30, 0.85);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .settings-sidebar {
+            background: rgba(78, 84, 200, 0.05);
+            border-right: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        body.dark-mode .settings-sidebar {
+            background: rgba(255, 255, 255, 0.02);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-pills .nav-link {
+            color: #555;
+            border-radius: 12px;
+            padding: 12px 20px;
+            margin-bottom: 8px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        body.dark-mode .nav-pills .nav-link {
+            color: #aaa;
+        }
+
+        .nav-pills .nav-link:hover {
+            background: rgba(78, 84, 200, 0.1);
+            color: var(--primary-color);
+        }
+
+        body.dark-mode .nav-pills .nav-link:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+        }
+
+        .nav-pills .nav-link.active {
+            background: var(--primary-color);
+            color: white;
+            box-shadow: 0 4px 15px rgba(78, 84, 200, 0.3);
+        }
+
+        .avatar-container {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            margin: 0 auto;
+        }
+
+        .avatar-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 4px solid white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s;
+        }
+
+        body.dark-mode .avatar-img {
+            border-color: #444;
+        }
+
+        .avatar-overlay {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            background: var(--primary-color);
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s;
+        }
+
+        .avatar-overlay:hover {
+            transform: scale(1.1);
+            background: var(--secondary-color);
+        }
+
+        .form-control,
+        .form-select {
+            border-radius: 12px;
+            padding: 12px;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            background: white;
+            box-shadow: 0 0 0 4px rgba(78, 84, 200, 0.1);
+            border-color: var(--primary-color);
+        }
+
+        body.dark-mode .form-control,
+        body.dark-mode .form-select {
+            background: rgba(0, 0, 0, 0.2);
+            border-color: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        body.dark-mode .form-control:focus,
+        body.dark-mode .form-select:focus {
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        .section-header {
+            border-bottom: 2px solid rgba(0, 0, 0, 0.05);
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        body.dark-mode .section-header {
+            border-bottom-color: rgba(255, 255, 255, 0.05);
+            color: var(--secondary-color);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container py-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3 class="fw-bold text-white mb-0"><i class="fas fa-cog me-2"></i>Settings</h3>
+            <a href="{{ url_for('main.chat') }}" class="btn btn-light rounded-pill px-4 shadow-sm fw-medium">
+                <i class="fas fa-arrow-left me-2"></i>Back to Chat
+            </a>
+        </div>
+
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="settings-card d-flex flex-column flex-md-row" style="min-height: 600px;">
+
+                    <!-- Sidebar Navigation -->
+                    <div class="col-md-3 settings-sidebar p-4">
+                        <div class="text-center mb-4">
+                            <div class="avatar-container mb-2">
+                                <img src="{{ url_for('static', filename='uploads/avatars/' + user.avatar) if user.avatar != 'default_avatar.png' else 'https://ui-avatars.com/api/?name=' + user.username + '&background=random' }}"
+                                    class="avatar-img" id="sidebarAvatar">
+                            </div>
+                            <h5 class="fw-bold mb-0">{{ user.username }}</h5>
+                            <small class="text-muted">{{ user.status_message }}</small>
+                        </div>
+
+                        <div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist"
+                            aria-orientation="vertical">
+                            <button class="nav-link active text-start" data-bs-toggle="pill"
+                                data-bs-target="#profile-tab">
+                                <i class="fas fa-user-circle me-2"></i> Profile
+                            </button>
+                            <button class="nav-link text-start" data-bs-toggle="pill" data-bs-target="#privacy-tab">
+                                <i class="fas fa-shield-alt me-2"></i> Privacy
+                            </button>
+                            <button class="nav-link text-start" data-bs-toggle="pill" data-bs-target="#appearance-tab">
+                                <i class="fas fa-paint-brush me-2"></i> Appearance
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Content Area -->
+                    <div class="col-md-9 p-4 p-md-5">
+
+                        {% with messages = get_flashed_messages() %}
+                        {% if messages %}
+                        {% for message in messages %}
+                        <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+                            <i class="fas fa-check-circle me-2"></i>{{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                        {% endfor %}
+                        {% endif %}
+                        {% endwith %}
+
+                        <form method="POST" enctype="multipart/form-data">
+                            <div class="tab-content" id="v-pills-tabContent">
+
+                                <!-- PROFILE SETTINGS -->
+                                <div class="tab-pane fade show active" id="profile-tab">
+                                    <h4 class="section-header">Public Profile</h4>
+
+                                    <div class="row mb-4 align-items-center">
+                                        <div class="col-auto">
+                                            <div class="avatar-container" style="width: 80px; height: 80px;">
+                                                <img src="{{ url_for('static', filename='uploads/avatars/' + user.avatar) if user.avatar != 'default_avatar.png' else 'https://ui-avatars.com/api/?name=' + user.username + '&background=random' }}"
+                                                    class="avatar-img" id="formAvatar">
+                                                <label for="avatarUpload" class="avatar-overlay">
+                                                    <i class="fas fa-camera small"></i>
+                                                </label>
+                                            </div>
+                                            <input type="file" id="avatarUpload" name="avatar" class="d-none"
+                                                accept="image/*" onchange="previewImage(this)">
+                                        </div>
+                                        <div class="col">
+                                            <h6 class="fw-bold mb-1">Profile Photo</h6>
+                                            <small class="text-muted d-block">Click the camera icon to update.</small>
+                                            <small class="text-muted">Max size 2MB (JPG, PNG)</small>
+                                        </div>
+                                    </div>
+
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label
+                                                class="form-label fw-bold text-muted small text-uppercase">Username</label>
+                                            <input type="text" class="form-control" value="{{ user.username }}" disabled
+                                                style="opacity: 0.7; cursor: not-allowed;">
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label class="form-label fw-bold text-muted small text-uppercase">Status
+                                                Message</label>
+                                            <select class="form-select" name="status_message">
+                                                <option value="Available" {% if user.status_message=='Available'
+                                                    %}selected{% endif %}>🟢 Available</option>
+                                                <option value="Busy" {% if user.status_message=='Busy' %}selected{%
+                                                    endif %}>🔴 Busy</option>
+                                                <option value="Away" {% if user.status_message=='Away' %}selected{%
+                                                    endif %}>🟡 Away</option>
+                                                <option value="Coding" {% if user.status_message=='Coding' %}selected{%
+                                                    endif %}>💻 Coding</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label
+                                                class="form-label fw-bold text-muted small text-uppercase">Bio</label>
+                                            <textarea class="form-control" name="bio" rows="4"
+                                                placeholder="Write a short bio...">{{ user.bio }}</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- PRIVACY SETTINGS -->
+                                <div class="tab-pane fade" id="privacy-tab">
+                                    <h4 class="section-header">Privacy & Security</h4>
+
+                                    <div class="mb-4">
+                                        <div
+                                            class="form-check form-switch p-0 d-flex justify-content-between align-items-center mb-3">
+                                            <div>
+                                                <label class="form-check-label fw-bold" for="is_visible">Online
+                                                    Status</label>
+                                                <small class="d-block text-muted">Allow others to see when you are
+                                                    online.</small>
+                                            </div>
+                                            <input class="form-check-input ms-3" type="checkbox" id="is_visible"
+                                                name="is_visible" style="width: 3em; height: 1.5em;" {% if
+                                                user.is_visible %}checked{% endif %}>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold text-muted small text-uppercase">Blocked
+                                            Users</label>
+                                        <input type="text" class="form-control" name="blocked_users"
+                                            placeholder="username1, username2"
+                                            value="{{ user.blocked_users|join(', ') }}">
+                                        <div class="form-text">Comma-separated list of usernames you want to block.
+                                        </div>
+                                    </div>
+
+                                    <h4 class="section-header text-danger mt-5">Danger Zone</h4>
+                                    <div class="p-3 border border-danger rounded-3 bg-danger bg-opacity-10">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <span class="fw-bold text-danger">Clear Chat History</span>
+                                                <small class="d-block text-muted">Permanently delete all messages sent
+                                                    by you.</small>
+                                            </div>
+                                            <button type="submit" name="action" value="clear_history"
+                                                class="btn btn-outline-danger btn-sm"
+                                                onclick="return confirm('Are you sure? This action cannot be undone.')">
+                                                Clear History
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- APPEARANCE SETTINGS -->
+                                <div class="tab-pane fade" id="appearance-tab">
+                                    <h4 class="section-header">App Appearance</h4>
+
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold text-muted small text-uppercase">Language
+                                            (Beta)</label>
+                                        <select class="form-select" name="language">
+                                            <option value="en" {% if user.language=='en' %}selected{% endif %}>🇬🇧
+                                                English</option>
+                                            <option value="hi" {% if user.language=='hi' %}selected{% endif %}>🇮🇳
+                                                Hindi (हिंदी)</option>
+                                            <option value="es" {% if user.language=='es' %}selected{% endif %}>🇪🇸
+                                                Spanish (Español)</option>
+                                        </select>
+                                        <div class="form-text">Select your preferred language for the interface.</div>
+                                    </div>
+
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold text-muted small text-uppercase">Theme</label>
+                                        <div class="d-flex gap-3">
+                                            <button type="button" class="btn btn-light border w-100 py-3 active"
+                                                onclick="setTheme('light')">
+                                                <i class="fas fa-sun fa-2x mb-2 text-warning"></i><br>Light
+                                            </button>
+                                            <button type="button" class="btn btn-dark w-100 py-3"
+                                                onclick="setTheme('dark')">
+                                                <i class="fas fa-moon fa-2x mb-2 text-info"></i><br>Dark
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-5 pt-3 border-top">
+                                <button type="submit" class="btn btn-primary px-5 rounded-pill shadow-lg fw-bold">
+                                    <i class="fas fa-save me-2"></i>Save Changes
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Dark Mode Logic
+        function setTheme(theme) {
+            if (theme === 'dark') {
+                document.body.classList.add('dark-mode');
+                localStorage.setItem('darkMode', 'enabled');
+            } else {
+                document.body.classList.remove('dark-mode');
+                localStorage.setItem('darkMode', 'disabled');
+            }
+        }
+
+        // Initial Check
+        if (localStorage.getItem('darkMode') === 'enabled') {
+            document.body.classList.add('dark-mode');
+        }
+
+        // Image Preview
+        function previewImage(input) {
+            if (input.files && input.files[0]) {
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    document.getElementById('formAvatar').src = e.target.result;
+                    document.getElementById('sidebarAvatar').src = e.target.result;
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+    </script>
+</body>
+
+</html>

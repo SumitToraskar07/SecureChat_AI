@@ -10,7 +10,7 @@ load_dotenv()
 
 # Initialize extensions
 mongo = PyMongo()
-socketio = SocketIO()
+socketio = SocketIO(async_mode='threading')
 login_manager = LoginManager()
 
 def create_app():
