@@ -55,8 +55,7 @@
             </div>
         </div>
 
-        <div class="row">
-            
+        <div class="row mb-4">
             <div class="col-md-5">
                 <div class="card shadow h-100">
                     <div class="card-header bg-white fw-bold">⚠️ AI Threat Detection Analysis</div>
@@ -108,26 +107,108 @@
                     </div>
                 </div>
             </div>
-
         </div>
+
+        <hr class="my-5">
+
+        <h3 class="mb-4 text-secondary"><i class="fas fa-user-shield"></i> Access Control & Roles</h3>
+        
+        <div class="row">
+            <div class="col-md-5">
+                <div class="card shadow h-100">
+                    <div class="card-header bg-primary text-white">🛠️ Create New Role</div>
+                    <div class="card-body">
+                        <form action="{{ url_for('main.create_role') }}" method="POST">
+                            <div class="mb-3">
+                                <label class="fw-bold">Role Name</label>
+                                <input type="text" name="role_name" class="form-control" placeholder="e.g. Moderator" required>
+                            </div>
+                            
+                            <label class="fw-bold mb-2">Permissions:</label>
+                            <div class="row g-2" style="max-height: 200px; overflow-y: auto;">
+                                {% for code, desc in permissions.items() %}
+                                <div class="col-12">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="permissions" value="{{ code }}" id="perm_{{ code }}">
+                                        <label class="form-check-label small" for="perm_{{ code }}">
+                                            {{ desc }} <span class="text-muted fst-italic">({{ code }})</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary w-100 mt-3">Create Role</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <div class="card shadow h-100">
+                    <div class="card-header bg-dark text-white">👥 User Role Assignment</div>
+                    <div class="card-body p-0">
+                        <div style="max-height: 400px; overflow-y: auto;">
+                            <table class="table table-striped table-hover mb-0 align-middle">
+                                <thead class="table-secondary sticky-top">
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Current Role</th>
+                                        <th>Assign New Role</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for user in users %}
+                                    <tr>
+                                        <td class="fw-bold">{{ user.username }}</td>
+                                        <td>
+                                            {% if user.role == 'Admin' %}
+                                                <span class="badge bg-danger">Admin</span>
+                                            {% elif user.role == 'Manager' %}
+                                                <span class="badge bg-warning text-dark">Manager</span>
+                                            {% else %}
+                                                <span class="badge bg-info text-dark">{{ user.role }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <form action="{{ url_for('main.assign_role') }}" method="POST" class="d-flex gap-2">
+                                                <input type="hidden" name="user_id" value="{{ user._id }}">
+                                                <select name="role" class="form-select form-select-sm">
+                                                    {% for r in roles %}
+                                                        <option value="{{ r.name }}" {% if user.role == r.name %}selected{% endif %}>
+                                                            {{ r.name }}
+                                                        </option>
+                                                    {% endfor %}
+                                                </select>
+                                                <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 
-  <script>
-        // 1. Load data from Python safely
-        // We use |tojson to ensure the numbers are formatted correctly for JS
-        const safeCount = {{ safe|tojson }};
-        const spamCount = {{ spam|tojson }};
-        const hateCount = {{ hate|tojson }};
-        const phishingCount = {{ phishing|tojson }};
-
-        // 2. Create the Chart
+    <script>
+        // Load data from Python safely
+        const safeCount = JSON.parse('{{ safe|tojson }}');
+        const spamCount = JSON.parse('{{ spam|tojson }}');
+        const hateCount = JSON.parse('{{ hate|tojson }}');
+        const phishingCount = JSON.parse('{{ phishing|tojson }}');
+       
+        // Create the Chart
         const ctx = document.getElementById('threatChart').getContext('2d');
         const threatChart = new Chart(ctx, {
             type: 'doughnut',
             data: {
                 labels: ['Safe', 'Spam', 'Hate Speech', 'Phishing'],
                 datasets: [{
-                    // Use the JavaScript variables we created above
                     data: [safeCount, spamCount, hateCount, phishingCount],
                     backgroundColor: ['#1cc88a', '#f6c23e', '#e74a3b', '#36b9cc'],
                     borderWidth: 1

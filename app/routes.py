@@ -9,10 +9,17 @@ from app.encryption import encrypt_message
 import datetime
 import os
 import joblib
+import secrets
+
+# --- NEW IMPORTS FOR ROLES & PERMISSIONS ---
+# (Ensure these files exist in your app folder)
+from app.permissions import ALL_PERMISSIONS
+from app.decorators import permission_required
 
 # --- NEW IMPORTS FOR IMAGE SCANNING ---
 import pytesseract
 from PIL import Image
+
 # Steganography Import
 try:
     from stegano import lsb
@@ -20,9 +27,7 @@ except ImportError:
     print("Warning: 'stegano' library not found. Install with `pip install stegano`")
 
 # 🔴 FORCE TESSERACT PATH 
-# Attempt to find tesseract on Windows if the Mac path doesn't exist
 if os.name == 'nt':
-    # Common Windows paths
     possible_paths = [
         r'C:\Program Files\Tesseract-OCR\tesseract.exe',
         r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe',
@@ -33,7 +38,6 @@ if os.name == 'nt':
             pytesseract.pytesseract.tesseract_cmd = path
             break
 else:
-    # Default to Mac/Linux path or system PATH
     if os.path.exists('/opt/homebrew/bin/tesseract'):
         pytesseract.pytesseract.tesseract_cmd = r'/opt/homebrew/bin/tesseract'
 
@@ -148,9 +152,13 @@ def create_group():
         flash('Failed to create group.')
     return redirect(url_for('main.chat'))
 
+# --- 3. ADMIN & ROLE MANAGEMENT (MERGED) ---
+
 @main.route('/admin')
 @login_required
+@permission_required('view_dashboard') # <--- Protected by Role!
 def admin_dashboard():
+    # 1. Fetch Stats (For Charts)
     total_messages = mongo.db.messages.count_documents({})
     total_users = mongo.db.users.count_documents({})
     total_groups = mongo.db.groups.count_documents({})
@@ -160,6 +168,10 @@ def admin_dashboard():
     safe_count = mongo.db.messages.count_documents({"threat_label": "normal"})
     recent_logs = mongo.db.messages.find().sort("timestamp", -1).limit(15)
 
+    # 2. Fetch Role Data (For UI)
+    users = list(mongo.db.users.find())
+    roles = list(mongo.db.roles.find())
+
     return render_template('admin.html', 
                            total_msg=total_messages,
                            total_usr=total_users,
@@ -168,7 +180,45 @@ def admin_dashboard():
                            hate=hate_count,
                            phishing=phishing_count,
                            safe=safe_count,
-                           logs=recent_logs)
+                           logs=recent_logs,
+                           users=users,
+                           roles=roles,
+                           permissions=ALL_PERMISSIONS)
+
+@main.route('/admin/create_role', methods=['POST'])
+@login_required
+@permission_required('manage_roles')
+def create_role():
+    role_name = request.form.get('role_name')
+    selected_perms = request.form.getlist('permissions') # List of checkboxes
+    
+    if mongo.db.roles.find_one({"name": role_name}):
+        flash('Role already exists!', 'error')
+    else:
+        mongo.db.roles.insert_one({
+            "name": role_name,
+            "permissions": selected_perms,
+            "created_at": datetime.datetime.utcnow()
+        })
+        flash(f'Role "{role_name}" created!', 'success')
+        
+    return redirect(url_for('main.admin_dashboard'))
+
+@main.route('/admin/assign_role', methods=['POST'])
+@login_required
+@permission_required('manage_users')
+def assign_role():
+    user_id = request.form.get('user_id')
+    new_role = request.form.get('role')
+    
+    mongo.db.users.update_one(
+        {"_id": ObjectId(user_id)},
+        {"$set": {"role": new_role}}
+    )
+    flash('User role updated successfully!', 'success')
+    return redirect(url_for('main.admin_dashboard'))
+
+# --- 4. DASHBOARD & SETTINGS ---
 
 @main.route('/dashboard')
 @login_required
@@ -196,9 +246,6 @@ def settings():
         action = request.form.get('action') 
 
         if action == 'clear_history':
-            # Delete messages where user is sender or (optional) recipient
-            # For this demo, we'll just delete their own sent messages or clear their copy
-            # Since we don't have per-user copies, we will delete messages SENT by them.
             mongo.db.messages.delete_many({"username": current_user.username})
             flash('Your chat history has been cleared.', 'warning')
             return redirect(url_for('main.settings'))
@@ -209,7 +256,7 @@ def settings():
         language = request.form.get('language')
         is_visible = True if request.form.get('is_visible') == 'on' else False
         
-        # Parse Blocked Users (comma-separated for now, or handled via separate UI)
+        # Parse Blocked Users
         blocked_input = request.form.get('blocked_users', '')
         blocked_list = [u.strip() for u in blocked_input.split(',') if u.strip()]
 
@@ -235,7 +282,6 @@ def settings():
                 avatars_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'avatars')
                 os.makedirs(avatars_dir, exist_ok=True)
                 
-                # Check file size (restrict to 2MB)
                 file.seek(0, os.SEEK_END)
                 if file.tell() > 2 * 1024 * 1024:
                     flash('File too large (Max 2MB)', 'error')
@@ -253,20 +299,17 @@ def settings():
         return redirect(url_for('main.settings'))
     return render_template('settings.html', user=current_user)
 
-# --- 3. THE NEW UPLOAD ROUTE WITH OCR SCANNING ---
+# --- 5. UPLOAD & STEGANOGRAPHY ---
 
 @main.route('/api/stegano/encode', methods=['POST'])
 @login_required
 def encode_stegano():
-    print("🔍 Steganography: Encode request received") # Debug log
+    print("🔍 Steganography: Encode request received")
     
-    # Check if library is available
     if 'lsb' not in globals():
-        print("❌ Steganography Error: 'stegano' library not loaded")
-        return jsonify({'error': 'Steganography library not installed on server'}), 500
+        return jsonify({'error': 'Steganography library not installed'}), 500
 
     if 'image' not in request.files or 'message' not in request.form:
-        print("❌ Steganography Error: Missing image or message")
         return jsonify({'error': 'Missing image or message'}), 400
     
     file = request.files['image']
@@ -274,45 +317,33 @@ def encode_stegano():
     
     if file and allowed_file(file.filename):
         filename = secure_filename(file.filename)
-        print(f"📄 Processing file: {filename}")
-        
-        # Create a unique filename for the encoded image
         token = secrets.token_hex(8)
-        
         upload_folder = current_app.config['UPLOAD_FOLDER']
-        # Save original temporarily
+        
         temp_path = os.path.join(upload_folder, f"temp_{token}_{filename}")
         file.save(temp_path)
         
         try:
-            # Convert to RGB to ensure compatibility
             img = Image.open(temp_path).convert('RGB')
-            # Save as PNG to avoid compression artifacts (essential for steganography)
             prep_filename = f"prep_{token}.png"
             prep_path = os.path.join(upload_folder, prep_filename)
             img.save(prep_path, 'PNG')
             
-            # Encode logic
-            print(f"🔒 Encrypting message into: {prep_filename}")
             secret = lsb.hide(prep_path, message)
             
-            # Force PNG extension for result
             final_filename = f"steg_{token}_{filename.rsplit('.', 1)[0]}.png"
             save_path = os.path.join(upload_folder, final_filename)
             secret.save(save_path)
             
-            # Clean up temps
             if os.path.exists(temp_path): os.remove(temp_path)
             if os.path.exists(prep_path): os.remove(prep_path)
             
-            print(f"✅ Stegano Success: {final_filename}")
             return jsonify({
                 'status': 'success',
                 'filename': final_filename,
                 'url': url_for('static', filename=f'uploads/{final_filename}')
             })
         except Exception as e:
-            print(f"❌ Stegano Error: {str(e)}") # Log to console
             if os.path.exists(temp_path): os.remove(temp_path)
             return jsonify({'error': str(e)}), 500
 
@@ -333,25 +364,20 @@ def upload_file():
         timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
         unique_filename = f"{timestamp}_{filename}"
         
-        # Save locally
         save_path = os.path.join(current_app.config['UPLOAD_FOLDER'], unique_filename)
         file.save(save_path)
         
         # --- 🔍 IMAGE CONTENT SCANNING ---
         scan_result = "Clean"
         try:
-            # 1. Read Text from Image
             img = Image.open(save_path)
             extracted_text = pytesseract.image_to_string(img)
-            print(f"📄 OCR Text: {extracted_text[:50]}...") 
-
-            # 2. Check for Specific Keywords (Hard Block)
+            
             forbidden_words = ["kill", "die", "lottery", "winner", "prize", "urgent", "bomb", "hate"]
             if any(word in extracted_text.lower() for word in forbidden_words):
-                os.remove(save_path) # Delete bad file
+                os.remove(save_path)
                 return {'error': '⚠️ Upload Blocked: Image contains forbidden content!'}, 406
 
-            # 3. AI Prediction (Soft Flag)
             if model and len(extracted_text) > 5:
                 vec = vectorizer.transform([extracted_text])
                 pred = model.predict(vec)[0]
@@ -359,28 +385,28 @@ def upload_file():
                     scan_result = f"Flagged as {pred}"
                     
         except Exception as e:
-            print(f"⚠️ OCR Warning: Could not scan image (Tesseract generic error): {e}")
-            # SOFT FAIL: Allow file, but mark as unscanned
+            print(f"⚠️ OCR Warning: {e}")
             scan_result = "Unscanned (OCR Error)"
-            # Do NOT delete file or return error, just proceed.
 
-        # --- IF CLEAN, BROADCAST ---
+        # --- PREPARE MESSAGE ---
         file_url = url_for('static', filename=f'uploads/{unique_filename}')
         file_msg = f'📎 Shared a file: <a href="{file_url}" target="_blank">{filename}</a>'
+        
         if scan_result != "Clean":
             file_msg += f" <br>⚠️ <em>(AI Warning: Image text {scan_result})</em>"
 
-        # Encrypt & Save
         encrypted_content = encrypt_message(file_msg)
+        
+        # --- SAVE TO DB (Correctly Merged) ---
         mongo.db.messages.insert_one({
             "username": current_user.username,
             "room": room,
             "encrypted_content": encrypted_content,
+            "message": file_msg,
             "threat_label": "normal",
             "timestamp": datetime.datetime.utcnow()
         })
         
-        # Emit to Chat
         socketio.emit('receive_message', {
             'username': current_user.username,
             'message': file_msg,
